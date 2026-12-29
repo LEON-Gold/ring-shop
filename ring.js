@@ -1,5 +1,5 @@
 // The ring as a true body in the browser: its form is computed, its light is traced. No model, no picture, no library.
-// Every point of the gold reflects a studio of soft lamps (env). A ray that meets the ring again inside is reflected again, up to three times: that is what makes gold deep.
+// Every point of the gold reflects a studio of soft lamps (env). A ray that meets the ring again inside is reflected again, up to three times: that is what makes gold deep. Near the rim both answers are blended, otherwise a hard copper-coloured stripe runs along the inside.
 // The floating beads are gold too and mirror the same lamps.
 const RING3D = (() => {
   const LIGHTS = 6, COMMON = `#version 300 es
@@ -18,7 +18,7 @@ vec3 neutral(vec3 c) {     // tone curve made for goods: colours stay true, only
   float x = min(c.r, min(c.g, c.b)), o = x < .08 ? x - 6.25 * x * x : .04; c -= o; float p = max(c.r, max(c.g, c.b)); if (p < .76) return c; float n = 1. - .0576 / (p - .52); c *= n / p; return mix(c, vec3(n), 1. - 1. / (.09 * (p - n) + 1.)); }
 vec3 srgb(vec3 c) { c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }`;
   const VS = COMMON + `
-in vec4 aCut; in float aTurn; uniform float uMirror; out vec3 vP, vN; out vec2 vZ;
+in vec4 aCut; in float aTurn; uniform float uMirror; out vec3 vP, vN; out vec2 vZ; invariant gl_Position;
 void main() {
   float W = uBody.z, T = uBody.y * .5, rc = min(.052, W * .4), z = aCut.x * (W - rc) + aCut.z * rc, y = aCut.y * (T - rc) + aCut.w * rc, u = z / W, a = abs(u), out1 = step(0., aCut.y);
   y += out1 > .5 ? -.030 * pow(a, 2.4) : .024 * a * a * a; float slope = (out1 > .5 ? -.072 * pow(a, 1.4) : .072 * a * a) * sign(u) / W;
@@ -29,13 +29,13 @@ in vec3 vP, vN; in vec2 vZ; out vec4 o; uniform vec4 uCut; uniform vec3 uGoldA, 
 vec2 hash(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
 vec3 gold; vec3 F(float c) { return gold + (1. - gold) * pow(1. - clamp(c, 0., 1.), 5.); }
 vec3 look(vec3 p, vec3 d, float blur) {                    // p, d in the ring's own space
-  vec3 w = uRot * d, k = vec3(1.);
+  vec3 w = uRot * d, k = vec3(1.), sum = vec3(0.);
   for (int i = 0; i < 3; i++) {
     float a = dot(d.xy, d.xy), b = dot(p.xy, d.xy), R = uBody.x + .006, q = b * b - a * (dot(p.xy, p.xy) - R * R); if (a < 1e-4 || q < 0.) break; float t = (-b + sqrt(q)) / a; vec3 h = p + d * t;
-    if (t < .02 || abs(h.z) > uBody.z * .97 || dot(p.xy, p.xy) > (R + .03) * (R + .03)) break;                         // it leaves the ring
-    if (uStem > 0.) { vec3 P = uRot * p; float l = dot(w.xz, w.xz), e = -dot(P.xz, w.xz) / l; if (e > 0. && e < t && length(P.xz + w.xz * e) < uStem) return k * vec3(.92, .89, .82); }      // the letter that wears the ring is seen in it
-    vec3 n = vec3(-normalize(h.xy), 0.); n.z = -.07 * h.z / uBody.z; n = normalize(n); k *= F(-dot(d, n)); d = reflect(d, n); p = h + n * .004; w = uRot * d; blur += .05; }
-  return k * env(normalize(w), blur); }
+    float rim = smoothstep(.98, .66, abs(h.z) / uBody.z); if (t < .02 || rim <= 0. || dot(p.xy, p.xy) > (R + .03) * (R + .03)) break;                         // it leaves the ring
+    if (uStem > 0.) { vec3 P = uRot * p; float l = dot(w.xz, w.xz), e = -dot(P.xz, w.xz) / l; if (e > 0. && e < t && length(P.xz + w.xz * e) < uStem) return sum + k * vec3(.92, .89, .82); }      // the letter that wears the ring is seen in it
+    vec3 n = vec3(-normalize(h.xy), 0.); n.z = -.07 * h.z / uBody.z; n = normalize(n); if (rim < .995) sum += k * (1. - rim) * env(normalize(w), blur); k *= rim * pow(F(-dot(d, n)), vec3(.22)); d = reflect(d, n); p = h + n * .004; w = uRot * d; blur += .16; }
+  return sum + k * env(normalize(w), blur); }
 void main() {
   float th = atan(vP.y, vP.x), u = vZ.x, au = abs(u), W = uBody.z, r = length(vP.xy); if (uGrow < 1. && fract(th / 6.28318 + .25) > uGrow) discard;
   vec3 N = normalize(vN), Tt = vec3(-sin(th), cos(th), 0.), Tz = vec3(0., 0., 1.); float deep = 1.;
@@ -97,12 +97,12 @@ precision highp float; uniform vec4 uInk; out vec4 o; void main() { o = vec4(uIn
 
   return (canvas, { beads = 260, grains = 0 } = {}) => {
     const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true, stencil: true, powerPreference: "high-performance" }); if (!gl) return null;
-    const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); const at = {}; return { p, u: n => at[n] ??= gl.getUniformLocation(p, n), a: n => gl.getAttribLocation(p, n) }; };
-    let said = [], spots = [], P, B, Q, H, vao, vb, vq, vh, count, tex;
+    const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.bindAttribLocation(p, 0, "aCut"); gl.bindAttribLocation(p, 1, "aTurn"); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); const at = {}; return { p, u: n => at[n] ??= gl.getUniformLocation(p, n), a: n => gl.getAttribLocation(p, n) }; };
+    let said = [], spots = [], P, B, Q, H, D, vao, vb, vq, vh, count, tex;
     const buffer = (pr, name, data, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); const l = pr.a(name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); };
     const place = a => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); return b; }, slot = (name, i) => { const l = B.a(name); if (spots[i]) { gl.bindBuffer(gl.ARRAY_BUFFER, spots[i]); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0); } else gl.disableVertexAttribArray(l); };
     const build = () => {
-      P = prog(VS, FS); B = prog(BVS, BFS); Q = prog(FLAT, SHADE); H = prog(HOLE, ONE);
+      P = prog(VS, FS); B = prog(BVS, BFS); Q = prog(FLAT, SHADE); H = prog(HOLE, ONE); D = prog(VS, ONE); gl.cullFace(gl.BACK);
       const cut = [], arc = (z, y, a0) => { for (let i = 0; i <= 7; i++) { const a = a0 + i / 7 * Math.PI / 2; cut.push([z, y, Math.cos(a), Math.sin(a)]); } }; arc(1, 1, 0); for (let i = 1; i < 26; i++) cut.push([1 - 2 * i / 26, 1, 0, 1]); arc(-1, 1, Math.PI / 2); arc(-1, -1, Math.PI); for (let i = 1; i < 14; i++) cut.push([-1 + 2 * i / 14, -1, 0, -1]); arc(1, -1, Math.PI * 1.5);
       const M = cut.length, N = 220, c = new Float32Array((N + 1) * M * 4), t = new Float32Array((N + 1) * M), ix = new Uint16Array(N * M * 6); let k = 0; for (let j = 0; j <= N; j++) for (let i = 0; i < M; i++) { c.set(cut[i], (j * M + i) * 4); t[j * M + i] = j / N * Math.PI * 2; if (j < N) { const a = j * M + i, b = j * M + (i + 1) % M; ix.set([a, b, a + M, b, b + M, a + M], k); k += 6; } } count = k;
       vao = gl.createVertexArray(); gl.bindVertexArray(vao); buffer(P, "aCut", c, 4); buffer(P, "aTurn", t, 1); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
@@ -119,7 +119,9 @@ precision highp float; uniform vec4 uInk; out vec4 o; void main() { o = vec4(uIn
     const view = (pr, s) => { gl.uniform4f(pr.u("uLens"), s.f * dpr, s.eye, s.x * dpr, canvas.height - s.y * dpr); gl.uniform2f(pr.u("uRes"), canvas.width, canvas.height); gl.uniform3f(pr.u("uBody"), s.R, s.T, s.W); gl.uniformMatrix3fv(pr.u("uRot"), false, rot(s.rx, s.ry, s.rz)); };
     let dpr = 1;
     const ring = (s, mirror = -9) => { gl.useProgram(P.p); view(P, s); studio(P, s.key, s.paper, s.goldB); gl.uniform4f(P.u("uCut"), s.flute, s.line, s.hammer, 0); gl.uniform3fv(P.u("uGoldA"), s.goldA); gl.uniform3fv(P.u("uGoldB"), s.goldB); gl.uniform1f(P.u("uWave"), s.wave); gl.uniform1f(P.u("uGrow"), s.grow ?? 1); gl.uniform1f(P.u("uMirror"), mirror); gl.uniform1f(P.u("uStem"), s.stem || 0); gl.uniform1f(P.u("uAlpha"), s.alpha ?? 1); const b = s.box && s.stem ? s.box : [0, 0, 0, 0]; gl.uniform4f(P.u("uMaskBox"), b[0] * dpr, canvas.height - (b[1] + b[3]) * dpr, b[2] * dpr, b[3] * dpr); gl.uniform1i(P.u("uMask"), 0);
-      gl.bindVertexArray(vao); gl.enable(gl.DEPTH_TEST); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0); gl.disable(gl.DEPTH_TEST); };
+      gl.bindVertexArray(vao); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.frontFace(mirror > -8 ? gl.CW : gl.CCW); const body = () => gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+      if ((s.grow ?? 1) >= 1) { gl.useProgram(D.p); view(D, s); gl.uniform1f(D.u("uMirror"), mirror); gl.colorMask(false, false, false, false); body(); gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.useProgram(P.p); }      // first only its place, then the light: every point is computed once, not for each wall behind it
+      body(); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); };
     const flat = (kind, ink, [x, y, w, h], oval) => { gl.useProgram(Q.p); gl.uniform2f(Q.u("uRes"), canvas.width, canvas.height); gl.uniform4f(Q.u("uBox"), x * dpr, canvas.height - (y + h) * dpr, w * dpr, h * dpr); gl.uniform1i(Q.u("uKind"), kind); gl.uniform4fv(Q.u("uInk"), ink); if (oval) gl.uniform4f(Q.u("uOval"), oval[0] * dpr, canvas.height - oval[1] * dpr, oval[2] * dpr, oval[3] * dpr); gl.bindVertexArray(vq); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     const dust = (s, m, from, to) => { gl.useProgram(B.p); view(B, s); studio(B, s.key, m.paper ?? s.paper, s.goldB); gl.uniform3fv(B.u("uGoldB"), s.goldB); gl.uniform1f(B.u("uTime"), m.time); gl.uniform1f(B.u("uScroll"), m.scroll); gl.uniform1f(B.u("uGather"), m.gather || 0); gl.uniform1f(B.u("uThin"), m.thin ?? 1); gl.uniform1f(B.u("uDpr"), dpr); gl.uniform1f(B.u("uSwirl"), s.rz); gl.uniform2f(B.u("uFinger"), (m.fx ?? -999) * dpr, canvas.height - (m.fy ?? -999) * dpr); gl.uniform1f(B.u("uFloat"), beads); gl.uniform1f(B.u("uForm"), m.form || 0); gl.uniform1f(B.u("uStep"), m.step || 0); gl.bindVertexArray(vb); slot("aA", m.form ? m.a : -1); slot("aB", m.form ? m.b ?? m.a : -1); gl.drawArrays(gl.POINTS, from, to - from); };
     return {
