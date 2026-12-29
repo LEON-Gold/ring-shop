@@ -1,0 +1,27 @@
+// What every page needs: the language, the choice that goes along (model, colour, size), the basket (kept in the browser; nothing is sent anywhere).
+const KEEP = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
+const ASKED = new URLSearchParams(location.search), QUIET = matchMedia("(prefers-reduced-motion: reduce)"), ROOT = document.documentElement;
+let TONGUE = (["fa", "en"].find(l => l === ASKED.get("l")) || KEEP.get("shop-tongue")) === "en" ? 1 : 0;
+const num = n => TONGUE ? String(n) : String(n).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]), say = (k, ...with_) => { let i = 0; return (Array.isArray(k) ? k : WORDS[k])[TONGUE].replace(/\{\}/g, () => with_[i++]); };
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const CHOICE = (() => { const pick = (k, of, other) => hasOwn(of, ASKED.get(k) ?? "") ? ASKED.get(k) : other, s = +ASKED.get("s"); return { g: pick("g", GOODS, FIRST), m: pick("m", METALS, "gold"), s: SIZES.some(x => x[0] === s && x[1]) ? s : 0 }; })();
+const nameOf = g => TONGUE ? say(GOODS[g].name).toLowerCase() : say(GOODS[g].name), sentence = t => t.charAt(0).toUpperCase() + t.slice(1);
+const choose = part => {                                   // <a data-buy> leads to the chosen ring, <a data-buy="fluted"> always to this one, both in the chosen colour
+  Object.assign(CHOICE, part); ROOT.dataset.metal = CHOICE.m; const more = `&m=${CHOICE.m}${CHOICE.s ? "&s=" + CHOICE.s : ""}&l=${TONGUE ? "en" : "fa"}`;
+  document.querySelectorAll("[data-buy]").forEach(a => { a.href = `product.html?g=${a.dataset.buy || CHOICE.g}${more}`; }); document.querySelectorAll("[data-back]").forEach(a => { a.href = `index.html?g=${CHOICE.g}${more}${a.dataset.back}`; }); document.querySelectorAll("[data-basket]").forEach(a => { a.href = `cart.html?g=${CHOICE.g}${more}`; });
+  document.querySelectorAll("[data-end]").forEach(e => { e.textContent = sentence(say("end", nameOf(CHOICE.g))); }); dispatchEvent(new CustomEvent("choice", { detail: part })); };
+const speak = () => {                                      // puts the words of the chosen language into the page
+  ROOT.lang = TONGUE ? "en" : "fa"; ROOT.dir = TONGUE ? "ltr" : "rtl"; document.querySelectorAll("[data-t]").forEach(e => { e.textContent = say(e.dataset.t); }); document.querySelectorAll("[data-a]").forEach(e => { e.setAttribute("aria-label", say(e.dataset.a)); }); document.title = say("title");
+  document.querySelectorAll("[data-rise]").forEach(e => { const words = e.textContent.trim().split(/\s+/); e.setAttribute("aria-label", words.join(" ")); e.replaceChildren(...words.flatMap((w, i) => { const o = document.createElement("span"), s = document.createElement("span"); o.className = "w"; o.setAttribute("aria-hidden", "true"); s.textContent = w; s.style.setProperty("--i", i); o.append(s); return [o, " "]; })); });
+  badge(); dispatchEvent(new Event("tongue")); choose({}); };
+const otherTongue = () => { const turn = () => { TONGUE = 1 - TONGUE; KEEP.set("shop-tongue", TONGUE ? "en" : "fa"); const u = new URL(location); u.searchParams.set("l", TONGUE ? "en" : "fa"); try { history.replaceState(null, "", u); } catch {} speak(); }; document.startViewTransition && !QUIET.matches ? document.startViewTransition(turn) : turn(); };
+const read = () => { try { const a = JSON.parse(KEEP.get("shop-sample") || "[]"); return Array.isArray(a) ? a.filter(x => x && hasOwn(GOODS, x.g) && hasOwn(METALS, x.m) && SIZES.some(([s, on]) => on && s === x.s) && Number.isInteger(x.n) && x.n > 0 && x.n <= MOST) : []; } catch { return []; } };
+const save = a => { const kept = KEEP.set("shop-sample", JSON.stringify(a)); if (kept) badge(); return kept; };
+const badge = () => document.querySelectorAll("[data-n]").forEach(i => { const n = read().reduce((a, x) => a + x.n, 0); i.textContent = n ? num(n) : ""; });
+const tell = t => { let d = document.querySelector(".told"); if (!d) { d = document.createElement("div"); d.className = "told glass"; d.setAttribute("role", "status"); document.body.append(d); } requestAnimationFrame(() => { d.textContent = t; d.classList.add("on"); clearTimeout(tell.t); tell.t = setTimeout(() => d.classList.remove("on"), 2600); }); };
+// one row of choices in a glass capsule; a drop of glass glides to the chosen one
+const capsule = (box, name, of, value, label, change) => { const all = Object.keys(of); box.classList.add("caps"); box.style.setProperty("--n", all.length); box.innerHTML = "<u></u>" + all.map(k => `<label><input type="radio" name="${name}" value="${k}"><span></span></label>`).join("");
+  const show = () => { [...box.querySelectorAll("label")].forEach((l, i) => { const on = all[i] === value(); l.firstChild.checked = on; l.lastChild.innerHTML = label(all[i]); if (on) box.style.setProperty("--at", i); }); }; box.addEventListener("change", e => change(e.target.value)); addEventListener("choice", show); show(); };
+const metalCapsule = box => capsule(box, "metal", METALS, () => CHOICE.m, m => `<s class="bead ${m}"></s>${say(METALS[m].name)}`, m => choose({ m }));
+document.querySelectorAll("[data-tongue]").forEach(b => { b.onclick = otherTongue; }); addEventListener("pageshow", badge);
+addEventListener("storage", e => { if (e.key === "shop-sample" || e.key === null) { badge(); dispatchEvent(new Event("basket")); } });

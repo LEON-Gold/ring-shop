@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-metal="gold"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#07120d"><title>نمونهٔ فروشگاه: سبد</title><link rel="stylesheet" href="shop.css"></head>
+<body>
+<header class="top"><a class="round glass back" data-back="" href="index.html" data-a="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a><div><button class="round glass" data-tongue data-a="toOther"><span data-t="other">EN</span></button></div></header>
+<main class="wrap"><div class="lines"><h1 data-t="basket" data-rise></h1><div id="list"></div></div><div id="end"></div></main>
+<script src="settings.js"></script><script src="shop.js"></script><script src="ring.js"></script><script src="stage.js"></script><script src="glass.js"></script>
+<script>
+  const list = document.getElementById("list"), end = document.getElementById("end");
+  const shots = new Map(), key = x => `${x.g}:${x.m}:${x.s}`;
+  const thumbnail = x => { const k = x.g + ":" + x.m, src = shots.get(k) || SHOT(x.g, x.m); if (src) shots.set(k, src); return src; };
+  const show = () => { const a = read(), focus = document.activeElement, i = [...list.querySelectorAll("button")].indexOf(focus), atEnd = end.contains(focus);
+    list.innerHTML = a.map(x => { const line = say("line", say(METALS[x.m].name), num(x.s), num(x.n)); return `<div class="line glass"><img src="${thumbnail(x)}" alt=""><div><b>${sentence(say("ringOf", nameOf(x.g)))}</b><p class="dim">${line}</p></div><button data-key="${key(x)}" aria-label="${say("takeOf", nameOf(x.g))}, ${line}">${say("take")}</button></div>`; }).join("") || `<p class="dim">${say("empty")}</p>`; end.innerHTML = a.length ? `<button class="btn mirror" id="go"><span>${say("order")}</span></button>` : `<a class="btn mirror" href="index.html" data-back="#models"><span>${say("see")}</span></a>`; const go = document.getElementById("go"); if (go) go.onclick = () => tell(say("sample"));
+    if (i >= 0 || atEnd) { const buttons = [...list.querySelectorAll("button")]; (buttons.find(b => b.dataset.key === focus.dataset.key) || buttons[Math.min(i, buttons.length - 1)] || end.firstElementChild).focus(); } };
+  list.onclick = e => { const b = e.target.closest("[data-key]"); if (!b) return; if (!save(read().filter(x => key(x) !== b.dataset.key))) tell(say("lost")); show(); };
+  addEventListener("pageshow", e => { if (e.persisted) show(); }); addEventListener("basket", show); addEventListener("tongue", show); speak(); addEventListener("pointermove", e => shine(e.clientX / innerWidth * 3.4 - 1.7), { passive: true });
+</script>
+</body></html>

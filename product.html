@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-metal="gold"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#07120d"><title>نمونهٔ فروشگاه: محصول</title><link rel="stylesheet" href="shop.css"></head>
+<body>
+<header class="top"><a class="round glass back" data-back="#models" href="index.html" data-a="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a><div><button class="round glass" data-tongue data-a="toOther"><span data-t="other">EN</span></button><a class="round glass" data-basket href="cart.html" data-a="basket" id="basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Zm4 0V7a3 3 0 0 1 6 0v1"/></svg><i data-n></i></a></div></header>
+<main class="product"><div class="stand"><canvas id="ring" role="img"></canvas></div>
+<form class="info wrap" id="form" novalidate>
+  <div><div class="row"><h1 id="name"></h1><span class="dim" data-t="price"></span></div><p class="dim" id="text"></p></div>
+  <div><h2 data-t="metal"></h2><div class="glass" id="metals" role="radiogroup" data-a="metal"></div></div>
+  <div><h2 data-t="size"></h2><div class="sizes" id="sizes" role="radiogroup" data-a="size"></div><p class="dim" style="font-size:15px;margin-top:10px" data-t="stock"></p></div>
+  <div class="bar glass" data-bend><div class="count" role="group" data-a="count"><button type="button" id="more" data-a="more">+</button><output id="n"></output><button type="button" id="less" data-a="less">−</button></div><button class="btn"><span data-t="add"></span></button></div>
+</form></main>
+<script src="settings.js"></script><script src="shop.js"></script><script src="ring.js"></script><script src="stage.js"></script><script src="glass.js"></script>
+<script>
+  const $ = i => document.getElementById(i), x = GOODS[CHOICE.g]; let n = 1;
+  const live = STAGE($("ring"), live => { const c = live.ring.gl.canvas, w = c.clientWidth, h = c.clientHeight, t = live.time, s = DRESS(live, POSE(live, w / 2, h * .53, Math.min(w, h) * .33, { rx: -.30, ry: .78 + live.turn + .14 * Math.sin(t * .7), rz: t * .12, floor: 1, floorAt: .99, mirror: .5, shadow: .5, shadowInk: [0, 0, 0], spill: .2, glow: .55, glowX: Math.sin(live.key) })); live.ring.draw(s, { time: t, scroll: scrollY / 900, fx: live.fx - c.getBoundingClientRect().left, fy: live.fy - c.getBoundingClientRect().top, paper: 0 }); shine(live.key + scrollY / 700); }, { beads: 110 }); if (live) live.drag($("ring"));
+  metalCapsule($("metals")); const count = d => { n = Math.min(MOST, Math.max(1, n + d)); $("n").textContent = num(n); }; $("more").onclick = () => count(1); $("less").onclick = () => count(-1);
+  addEventListener("tongue", () => { $("name").textContent = sentence(say("ringOf", nameOf(CHOICE.g))); $("text").textContent = say(x.text); count(0); $("sizes").innerHTML = SIZES.map(([s, on]) => `<label class="glass"><input type="radio" name="size" value="${s}" ${on ? "" : "disabled"} ${s === CHOICE.s ? "checked" : ""}><b>${num(s)}</b><small>${say(on ? "has" : "none")}</small></label>`).join(""); });
+  addEventListener("choice", () => { $("ring").setAttribute("aria-label", sentence(say("ringOf", nameOf(CHOICE.g))) + ", " + say("goldOf", say(METALS[CHOICE.m].name))); }); $("sizes").onchange = e => choose({ s: +e.target.value }); speak();
+  const fly = () => { if (QUIET.matches) return; const a = document.querySelector(".bar .btn").getBoundingClientRect(), b = $("basket").getBoundingClientRect(), s = document.createElement("s"); s.className = "fly bead " + CHOICE.m; document.body.append(s); const at = (r, k) => `translate(${r.left + r.width / 2 - 13}px,${r.top + r.height / 2 - 13}px) scale(${k})`, mid = `translate(${(a.left + b.left) / 2 + 60}px,${b.top + (a.top - b.top) * .35}px) scale(1.7)`; s.animate([{ transform: at(a, .4), easing: "cubic-bezier(.2,.7,.4,1)" }, { transform: mid, easing: "cubic-bezier(.6,0,.8,.4)" }, { transform: at(b, .5) }], 850).onfinish = () => { s.remove(); $("basket").animate([{ transform: "scale(1)" }, { transform: "scale(1.22)" }, { transform: "scale(1)" }], { duration: 420, easing: "cubic-bezier(.3,1.5,.5,1)" }); }; };
+  $("form").onsubmit = e => { e.preventDefault(); const s = CHOICE.s; if (!s) { tell(say("first")); $("sizes").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+    const a = read(), o = a.find(y => y.g === CHOICE.g && y.m === CHOICE.m && y.s === s), had = o?.n || 0; if (had + n > MOST) return tell(say("full", num(MOST), num(had))); if (o) o.n += n; else a.push({ g: CHOICE.g, m: CHOICE.m, s, n }); if (save(a)) { fly(); tell(say("added")); } else tell(say("lost")); };
+</script>
+</body></html>
